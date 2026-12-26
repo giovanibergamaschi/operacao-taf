@@ -24,6 +24,7 @@ h2{font-size:19px;margin:8px 0 12px}h3{font-size:15px;margin:0 0 8px}.tag{font-s
 label{font-size:13px;color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.session{display:flex;gap:11px;padding:13px;border:1px solid var(--line);border-radius:11px;margin:9px 0}.session input{width:19px;accent-color:#91ad82}
 .bar{height:8px;background:#354239;border-radius:8px;overflow:hidden}.bar span{display:block;height:100%;background:var(--green)}
 .hidden{display:none!important}.small{font-size:12px;color:var(--muted)}canvas{width:100%;height:150px}.record{padding:11px;border-bottom:1px solid var(--line)}.danger{color:#ffaaa0}.install{display:none;background:#d7e5d1;color:#18251a;border:0;border-radius:10px;padding:10px 14px;font-weight:700}
+.goal-line{margin:13px 0}.goal-line .bar{margin-top:7px}.goal-line .bar span{background:var(--green)}.status{font-size:12px;color:var(--muted)}.goal-number{font-weight:700}.goal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.goal-tile{background:#26352b;border-radius:10px;padding:11px}.goal-tile b{display:block;font-size:21px;margin-top:4px}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
 </style>
 </head>
@@ -47,7 +48,21 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
  </div>
  <div class="card"><div class="row"><h3>Próxima sessão</h3><span class="tag" id="nextType">CORRIDA</span></div><b id="nextName">Corrida leve</b><p class="small" id="nextDesc">Retomada progressiva do condicionamento.</p><button class="primary" data-go="plan">Consultar cronograma</button></div>
  <div class="card"><div class="row"><b>Missão semanal</b><span class="small" id="weeklyText">0 de 4 sessões</span></div><div class="bar" style="margin-top:12px"><span id="weeklyBar" style="width:0%"></span></div></div>
- <div class="card"><h3>Metas de preparação</h3><div class="grid"><div>Barra pronada<br><b>5 repetições</b></div><div>Abdominal<br><b>42–45 reps</b></div><div>Corrida 50 m<br><b>Meta individual</b></div><div>Corrida 2.400 m<br><b>11:30–12:00</b></div></div><p class="small">Metas de treinamento, não substituem os índices do edital vigente. Confirme os critérios oficiais do seu concurso.</p></div>
+ <div class="card">
+  <h3>Metas pessoais de preparação</h3>
+  <div class="goal-grid">
+   <div class="goal-tile"><span class="small">Barra pronada</span><b>6 reps</b></div>
+   <div class="goal-tile"><span class="small">Abdominal</span><b>40 reps</b></div>
+   <div class="goal-tile"><span class="small">2.400 metros</span><b>12:00</b></div>
+  </div>
+  <p class="small">Estas são suas metas pessoais de treinamento. Os índices oficiais devem ser conferidos no edital vigente.</p>
+ </div>
+ <div class="card">
+  <h3>Comparativo com suas metas</h3>
+  <p class="small">Registre seus resultados na aba Registrar. O painel compara o último resultado com sua meta pessoal.</p>
+  <div id="goalComparison"><p class="small">Ainda não há resultados suficientes para comparar.</p></div>
+  <p class="small">A corrida é comparada quando você registra a distância de 2,4 km e o tempo correspondente.</p>
+ </div>
 </section>
 <section id="plan" class="hidden">
  <h2>Cronograma de 24 semanas</h2><div class="card"><label>Selecionar semana</label><select class="field" id="weekPick"></select><div class="row"><b id="weekName">Semana 1</b><span class="tag" id="phaseTag">FASE 1</span></div><p class="small" id="weekDescription"></p></div>
@@ -57,7 +72,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
  <h2>Registrar atividade</h2><div class="card">
  <label>Atividade</label><select class="field" id="kind"><option>Corrida</option><option>Barra</option><option>Abdominal</option><option>Flexão</option><option>50m</option><option>Força</option><option>Simulado</option><option>Outro</option></select>
  <div class="grid"><div><label>Data</label><input class="field" id="date" type="date"></div><div><label>Resultado / quantidade</label><input class="field" id="result" type="number" min="0" step=".01" placeholder="Ex.: 12"></div></div>
- <label>Tempo (opcional, mm:ss)</label><input class="field" id="duration" placeholder="Ex.: 13:01">
+ <label>Tempo (opcional, mm:ss)</label><input class="field" id="duration" placeholder="Ex.: 12:00">
  <label>Esforço percebido (0–10)</label><input class="field" id="effort" type="number" min="0" max="10" placeholder="Ex.: 6">
  <label>Observações</label><textarea class="field" id="notes" rows="3" placeholder="Cansaço, dores, disposição..."></textarea>
  <button class="primary" id="saveLog">Salvar atividade</button></div><h3>Histórico recente</h3><div class="card" id="logs"></div>
@@ -72,6 +87,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
+const PERSONAL_GOALS={pull:6,abs:40,runSeconds:720};
 const phases=[["Retomada","Construir base física, técnica e regularidade."],["Construção","Aumentar gradualmente volume e força específica."],["Especificidade","Aproximar os treinos das exigências do TAF."],["Consolidação","Simular, avaliar resultados e ajustar a recuperação."]];
 const workouts=[
 ["Corrida leve","Corrida e caminhada alternadas em ritmo confortável. Comece com blocos curtos, sem forçar."],
@@ -85,14 +101,31 @@ function save(){localStorage.setItem("operacaoTAF",JSON.stringify(data))}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function phaseIndex(w){return Math.floor((w-1)/6)}
 function getWorkout(i,w){let p=phaseIndex(w),d=workouts[i][1];if(p===1)d=i===1?"Barra assistida, remada 3×8–10, flexões controladas, abdominal 3×12 e prancha 3×25s.":i===0?"Corrida leve com blocos maiores e pausas curtas.":"Corrida alternada com blocos moderados, sem sprint máximo.";if(p===2)d=i===1?"Barra assistida e negativas controladas, remada, flexões e abdominal.":"Corrida contínua ou intervalos moderados, com acelerações curtas e controladas.";if(p===3)d=i===1?"Força específica: barra pronada, abdominal, flexões e estabilidade do tronco.":"Ritmo para 2.400 m e acelerações curtas, com recuperação adequada.";return d}
+function timeToSeconds(value){let m=String(value||"").trim().match(/^(\d{1,2}):([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):null}
+function latest(kind){return data.logs.filter(x=>x.kind===kind).slice(-1)[0]}
+function comparisonRow(label,current,target,unit,lowerIsBetter=false){
+ if(current===null||current===undefined||current==="")return `<div class="goal-line"><div class="row"><b>${label}</b><span class="status">Sem registro</span></div></div>`;
+ let pct=lowerIsBetter?Math.min(100,target/current*100):Math.min(100,current/target*100);
+ let reached=lowerIsBetter?current<=target:current>=target;
+ let shown=typeof current==="number"&&unit==="min"?(Math.floor(current/60)+":"+String(current%60).padStart(2,"0")):current;
+ let goal=unit==="min"?"12:00":target+" "+unit;
+ return `<div class="goal-line"><div class="row"><b>${label}</b><span class="status">${esc(String(shown))} / ${goal} • ${reached?"Meta atingida":"Em evolução"}</span></div><div class="bar"><span style="width:${pct}%"></span></div></div>`;
+}
+function renderComparison(){
+ let p=latest("Barra"),a=latest("Abdominal"),r=data.logs.filter(x=>x.kind==="Corrida").slice().reverse().find(x=>Number(x.result)>=2.35&&Number(x.result)<=2.45&&timeToSeconds(x.duration)!==null);
+ $("goalComparison").innerHTML=
+ comparisonRow("Barra pronada",p?Number(p.result):null,PERSONAL_GOALS.pull,"reps")+
+ comparisonRow("Abdominal",a?Number(a.result):null,PERSONAL_GOALS.abs,"reps")+
+ comparisonRow("Corrida 2.400 m",r?timeToSeconds(r.duration):null,PERSONAL_GOALS.runSeconds,"min",true);
+}
 function render(){
-let w=data.profile.week,p=phaseIndex(w);$("phaseTitle").textContent=`Fase ${p+1} — ${phases[p][0]}`;$("phaseDesc").textContent=phases[p][1];$("weekLabel").textContent=String(w).padStart(2,"0")+"/24";$("phaseBar").style.width=(w/24*100)+"%";
-$("weightStat").textContent=data.profile.weight+" kg";let b=data.logs.filter(x=>x.kind==="Barra");$("pullStat").textContent=b.length?b.at(-1).result:"0";let r=data.logs.filter(x=>x.kind==="Corrida");$("runStat").textContent=r.length?r.at(-1).result+" km":"2,18 km";$("countStat").textContent=data.logs.length;
-let n=data.logs.filter(x=>(Date.now()-new Date(x.date+"T12:00:00"))/86400000<7).length;$("weeklyText").textContent=n+" de 4 sessões";$("weeklyBar").style.width=Math.min(100,n/4*100)+"%";
-let next=workouts.find((x,i)=>!data.completed[w+"-"+i])||workouts[0];$("nextName").textContent=next[0];$("nextDesc").textContent=next[1];
-$("weekPick").innerHTML=Array.from({length:24},(_,i)=>`<option value="${i+1}">Semana ${i+1}</option>`).join("");$("weekPick").value=w;
-$("pname").value=data.profile.name;$("age").value=data.profile.age;$("weight").value=data.profile.weight;$("height").value=data.profile.height;$("pweek").value=w;
-renderWeek();renderLogs();renderCharts()
+ let w=data.profile.week,p=phaseIndex(w);$("phaseTitle").textContent=`Fase ${p+1} — ${phases[p][0]}`;$("phaseDesc").textContent=phases[p][1];$("weekLabel").textContent=String(w).padStart(2,"0")+"/24";$("phaseBar").style.width=(w/24*100)+"%";
+ $("weightStat").textContent=data.profile.weight+" kg";let b=data.logs.filter(x=>x.kind==="Barra");$("pullStat").textContent=b.length?b.at(-1).result:"0";let r=data.logs.filter(x=>x.kind==="Corrida");$("runStat").textContent=r.length?r.at(-1).result+" km":"2,18 km";$("countStat").textContent=data.logs.length;
+ let n=data.logs.filter(x=>(Date.now()-new Date(x.date+"T12:00:00"))/86400000<7).length;$("weeklyText").textContent=n+" de 4 sessões";$("weeklyBar").style.width=Math.min(100,n/4*100)+"%";
+ let next=workouts.find((x,i)=>!data.completed[w+"-"+i])||workouts[0];$("nextName").textContent=next[0];$("nextDesc").textContent=next[1];
+ $("weekPick").innerHTML=Array.from({length:24},(_,i)=>`<option value="${i+1}">Semana ${i+1}</option>`).join("");$("weekPick").value=w;
+ $("pname").value=data.profile.name;$("age").value=data.profile.age;$("weight").value=data.profile.weight;$("height").value=data.profile.height;$("pweek").value=w;
+ renderWeek();renderLogs();renderCharts();renderComparison()
 }
 function renderWeek(){let w=+$("weekPick").value,p=phaseIndex(w);$("weekName").textContent=`Semana ${w} — ${phases[p][0]}`;$("phaseTag").textContent="FASE "+(p+1);$("weekDescription").textContent=phases[p][1];$("sessions").innerHTML=workouts.map((s,i)=>{let key=w+"-"+i,done=!!data.completed[key];return `<div class="session"><input type="checkbox" data-key="${key}" ${done?"checked":""}><div><b>${s[0]}</b><p class="small">${getWorkout(i,w)}</p></div></div>`}).join("");$("sessions").querySelectorAll("input").forEach(el=>el.onchange=()=>{data.completed[el.dataset.key]=el.checked;save();render()})}
 function renderLogs(){$("logs").innerHTML=data.logs.slice().reverse().slice(0,20).map(x=>`<div class="record"><div class="row"><b>${esc(x.kind)}</b><span class="small">${esc(x.date)}</span></div><div>${esc(x.result)} ${x.duration?"• "+esc(x.duration):""}</div>${x.notes?`<div class="small">${esc(x.notes)}</div>`:""}</div>`).join("")||'<p class="small">Nenhum registro ainda.</p>';$("latest").innerHTML=["Corrida","Barra","Abdominal","50m"].map(k=>{let x=data.logs.filter(z=>z.kind===k).at(-1);return `<div class="row record"><span>${k}</span><b>${x?esc(x.result)+(x.duration?" • "+esc(x.duration):""):"Sem registro"}</b></div>`}).join("")}
